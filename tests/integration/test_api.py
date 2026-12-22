@@ -1,11 +1,7 @@
 from fastapi.testclient import TestClient
 
-from lifeflow.backend.main import app
 
-client = TestClient(app, raise_server_exceptions=False)
-
-
-def test_root_endpoint():
+def test_root_endpoint(client: TestClient):
     """Verify the root endpoint response."""
 
     response = client.get("/")
@@ -21,7 +17,7 @@ def test_root_endpoint():
     }
 
 
-def test_health_endpoint():
+def test_health_endpoint(client: TestClient):
     """Verify the API health endpoint response."""
 
     response = client.get("/api/v1/health")
