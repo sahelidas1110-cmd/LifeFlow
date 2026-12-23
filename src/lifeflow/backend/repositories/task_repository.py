@@ -51,3 +51,9 @@ def delete_task(db: Session, task: Task) -> None:
 
     db.delete(task)
     db.commit()
+
+
+def delete_task_without_commit(db: Session, task: Task) -> None:
+    """Stage task deletion without committing the transaction."""
+
+    db.delete(task)

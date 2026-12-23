@@ -16,8 +16,9 @@ class Settings(BaseSettings):
 
     secret_key: str = ""
 
+    # OpenAI configuration
     openai_api_key: str = ""
-    openai_model: str = ""
+    openai_model: str = "gpt-4.1-mini"
 
     google_client_id: str = ""
     google_client_secret: str = ""

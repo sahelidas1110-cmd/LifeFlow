@@ -49,6 +49,10 @@ app = FastAPI(
             "name": "AI Assistant",
             "description": "AI-powered productivity assistance and workflows.",
         },
+        {
+            "name": "Confirmations",
+            "description": "Approve or reject pending destructive actions.",
+        },
     ],
 )
 

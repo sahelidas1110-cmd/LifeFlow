@@ -1,3 +1,8 @@
+from lifeflow.backend.schemas.ai import AIChatRequest, AIChatResponse
+from lifeflow.backend.schemas.confirmation import (
+    ActionConfirmationRequest,
+    ActionConfirmationResponse,
+)
 from lifeflow.backend.schemas.note import (
     NoteCreate,
     NoteResponse,
@@ -16,4 +21,8 @@ __all__ = [
     "NoteCreate",
     "NoteResponse",
     "NoteUpdate",
+    "AIChatRequest",
+    "AIChatResponse",
+    "ActionConfirmationRequest",
+    "ActionConfirmationResponse",
 ]
