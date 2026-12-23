@@ -1,7 +1,9 @@
 from fastapi import FastAPI
+from starlette.middleware.sessions import SessionMiddleware
 
 from lifeflow.backend.api.v1.router import api_router
 from lifeflow.backend.core.application import initialize_application
+from lifeflow.backend.core.config import settings
 from lifeflow.backend.core.constants import (
     API_V1_PREFIX,
     APP_VERSION,
@@ -50,6 +52,12 @@ app = FastAPI(
     ],
 )
 
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret_key,
+    same_site="lax",
+    https_only=settings.app_env == "production",
+)
 
 app.add_exception_handler(Exception, global_exception_handler)
 

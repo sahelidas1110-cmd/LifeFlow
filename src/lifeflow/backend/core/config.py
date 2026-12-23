@@ -21,7 +21,10 @@ class Settings(BaseSettings):
 
     google_client_id: str = ""
     google_client_secret: str = ""
-    google_redirect_uri: str = ""
+    google_redirect_uri: str = "http://localhost:8000/api/v1/calendar/callback"
+    session_secret_key: str = ""
+    token_encryption_key: str = ""
+    google_calendar_email: str = ""
 
     log_level: str = "INFO"
 
