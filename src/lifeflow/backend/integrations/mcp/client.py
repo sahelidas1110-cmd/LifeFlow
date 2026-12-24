@@ -1,5 +1,6 @@
 """MCP client integration for LifeFlow."""
 
+from langsmith import traceable
 from mcp import Client
 
 from lifeflow.backend.core.config import settings
@@ -40,6 +41,10 @@ def convert_mcp_tools_to_openai(mcp_tools: list) -> list[dict]:
     return openai_tools
 
 
+@traceable(
+    name="MCP Tool Execution",
+    run_type="tool",
+)
 async def execute_mcp_tool(
     client: Client,
     tool_name: str,

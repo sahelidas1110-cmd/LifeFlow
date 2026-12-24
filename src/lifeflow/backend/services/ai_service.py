@@ -2,6 +2,8 @@
 
 import json
 
+from langsmith import traceable
+
 from lifeflow.backend.core.config import settings
 from lifeflow.backend.integrations.mcp.client import (
     convert_mcp_tools_to_openai,
@@ -32,6 +34,10 @@ def generate_ai_response(message: str) -> str:
     return response.choices[0].message.content or ""
 
 
+@traceable(
+    name="LifeFlow AI Assistant",
+    run_type="chain",
+)
 async def generate_ai_response_async(message: str) -> str:
     """Generate an AI response using MCP tools when needed."""
 
