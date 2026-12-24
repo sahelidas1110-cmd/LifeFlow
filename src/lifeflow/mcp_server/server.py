@@ -1,5 +1,6 @@
 """LifeFlow MCP server initialization."""
 
+import asyncio
 import json
 from datetime import datetime
 from typing import Any
@@ -624,3 +625,12 @@ def meeting_preparation(
     Do not create, update, or delete calendar events, notes, or tasks.
     Clearly distinguish available information from assumptions.
     """
+
+
+if __name__ == "__main__":
+    asyncio.run(
+        mcp_server.run_streamable_http_async(
+            host="127.0.0.1",
+            port=8001,
+        )
+    )
