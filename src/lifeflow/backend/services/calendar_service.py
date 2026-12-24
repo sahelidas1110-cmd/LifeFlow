@@ -151,3 +151,170 @@ def list_calendar_events(
     )
 
     return events_result.get("items", [])
+
+
+def create_calendar_event(
+    db: Session,
+    summary: str,
+    start_datetime: datetime,
+    end_datetime: datetime,
+    time_zone: str,
+    description: str | None = None,
+) -> dict:
+    """Create an event in the primary Google Calendar."""
+
+    if start_datetime.tzinfo is None or end_datetime.tzinfo is None:
+        raise ValueError("Event datetimes must include timezone information.")
+
+    if end_datetime <= start_datetime:
+        raise ValueError("Event end time must be after its start time.")
+
+    event = {
+        "summary": summary,
+        "start": {
+            "dateTime": start_datetime.isoformat(),
+            "timeZone": time_zone,
+        },
+        "end": {
+            "dateTime": end_datetime.isoformat(),
+            "timeZone": time_zone,
+        },
+    }
+
+    if description:
+        event["description"] = description
+
+    service = get_calendar_api_client(db)
+
+    return (
+        service.events()
+        .insert(
+            calendarId="primary",
+            body=event,
+        )
+        .execute()
+    )
+
+
+def update_calendar_event(
+    db: Session,
+    event_id: str,
+    summary: str | None = None,
+    description: str | None = None,
+    start_datetime: datetime | None = None,
+    end_datetime: datetime | None = None,
+    time_zone: str | None = None,
+) -> dict:
+    """Update an existing event in the primary Google Calendar."""
+
+    service = get_calendar_api_client(db)
+
+    existing_event = (
+        service.events()
+        .get(
+            calendarId="primary",
+            eventId=event_id,
+        )
+        .execute()
+    )
+
+    if summary is not None:
+        existing_event["summary"] = summary
+
+    if description is not None:
+        existing_event["description"] = description
+
+    if start_datetime is not None or end_datetime is not None or time_zone is not None:
+        current_start = existing_event.get("start", {})
+        current_end = existing_event.get("end", {})
+
+        start = start_datetime or datetime.fromisoformat(current_start["dateTime"])
+        end = end_datetime or datetime.fromisoformat(current_end["dateTime"])
+
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("Event datetimes must include timezone information.")
+
+        if end <= start:
+            raise ValueError("Event end time must be after its start time.")
+
+        event_time_zone = time_zone or current_start.get(
+            "timeZone",
+            "UTC",
+        )
+
+        existing_event["start"] = {
+            "dateTime": start.isoformat(),
+            "timeZone": event_time_zone,
+        }
+
+        existing_event["end"] = {
+            "dateTime": end.isoformat(),
+            "timeZone": event_time_zone,
+        }
+
+    return (
+        service.events()
+        .update(
+            calendarId="primary",
+            eventId=event_id,
+            body=existing_event,
+        )
+        .execute()
+    )
+
+
+def delete_calendar_event(
+    db: Session,
+    event_id: str,
+) -> dict:
+    """Delete an event from the primary Google Calendar."""
+
+    service = get_calendar_api_client(db)
+
+    service.events().delete(
+        calendarId="primary",
+        eventId=event_id,
+    ).execute()
+
+    return {
+        "event_id": event_id,
+        "status": "deleted",
+        "message": "Calendar event deleted successfully.",
+    }
+
+
+def check_calendar_availability(
+    db: Session,
+    start_datetime: datetime,
+    end_datetime: datetime,
+) -> dict:
+    """Retrieve busy periods from the primary Google Calendar."""
+
+    if start_datetime.tzinfo is None or end_datetime.tzinfo is None:
+        raise ValueError("Datetimes must include timezone information.")
+
+    if end_datetime <= start_datetime:
+        raise ValueError("End time must be after start time.")
+
+    service = get_calendar_api_client(db)
+
+    result = (
+        service.freebusy()
+        .query(
+            body={
+                "timeMin": start_datetime.isoformat(),
+                "timeMax": end_datetime.isoformat(),
+                "items": [{"id": "primary"}],
+            }
+        )
+        .execute()
+    )
+
+    calendar_data = result.get("calendars", {}).get("primary", {})
+
+    return {
+        "time_min": start_datetime.isoformat(),
+        "time_max": end_datetime.isoformat(),
+        "busy": calendar_data.get("busy", []),
+        "errors": calendar_data.get("errors", []),
+    }

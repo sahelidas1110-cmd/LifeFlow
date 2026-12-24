@@ -57,6 +57,12 @@ def delete_note(db: Session, note: Note) -> None:
     db.commit()
 
 
+def delete_note_without_commit(db: Session, note: Note) -> None:
+    """Delete a note without committing the transaction."""
+
+    db.delete(note)
+
+
 def search_notes(db: Session, query: str) -> list[Note]:
     """Search notes by title or content, case-insensitively."""
 

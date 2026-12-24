@@ -4,9 +4,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from lifeflow.backend.models.note import Note
 from lifeflow.backend.models.task import Task
 from lifeflow.backend.services.confirmation_service import (
     create_pending_confirmation,
+    execute_confirmed_note_deletion,
     execute_confirmed_task_deletion,
     get_pending_confirmation,
     process_confirmation,
@@ -351,4 +353,174 @@ def test_deletion_fails_when_task_does_not_exist(db_session):
         )
 
     db_session.refresh(confirmation)
+    assert confirmation.status == "approved"
+
+
+def test_execute_confirmed_note_deletion(db_session):
+    """Test deleting a note after its confirmation is approved."""
+
+    note = Note(
+        title="Note to delete",
+        content="Testing confirmation-based note deletion.",
+        category="Testing",
+    )
+    db_session.add(note)
+    db_session.commit()
+    db_session.refresh(note)
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_note",
+        target_id=str(note.id),
+        action_data={"note_id": note.id},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    result = execute_confirmed_note_deletion(
+        db=db_session,
+        action_id=confirmation.action_id,
+    )
+
+    assert result.status == "executed"
+    assert db_session.get(Note, note.id) is None
+
+
+def test_unapproved_note_deletion_is_rejected(db_session):
+    """Test that a note cannot be deleted without approval."""
+
+    note = Note(
+        title="Protected note",
+        content="This note must not be deleted without approval.",
+        category="Testing",
+    )
+    db_session.add(note)
+    db_session.commit()
+    db_session.refresh(note)
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_note",
+        target_id=str(note.id),
+        action_data={"note_id": note.id},
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Action has not been approved",
+    ):
+        execute_confirmed_note_deletion(
+            db=db_session,
+            action_id=confirmation.action_id,
+        )
+
+    assert db_session.get(Note, note.id) is not None
+
+
+def test_executed_note_confirmation_cannot_be_reused(db_session):
+    """Test that an executed confirmation cannot delete a note twice."""
+
+    note = Note(
+        title="One-time deletion",
+        content="Testing single-use note deletion.",
+        category="Testing",
+    )
+    db_session.add(note)
+    db_session.commit()
+    db_session.refresh(note)
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_note",
+        target_id=str(note.id),
+        action_data={"note_id": note.id},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    execute_confirmed_note_deletion(
+        db=db_session,
+        action_id=confirmation.action_id,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Action has not been approved",
+    ):
+        execute_confirmed_note_deletion(
+            db=db_session,
+            action_id=confirmation.action_id,
+        )
+
+    db_session.refresh(confirmation)
+
+    assert confirmation.status == "executed"
+    assert db_session.get(Note, note.id) is None
+
+
+def test_note_deletion_fails_when_note_does_not_exist(db_session):
+    """Test that deletion fails if the target note no longer exists."""
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_note",
+        target_id="999999",
+        action_data={"note_id": 999999},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="The note no longer exists",
+    ):
+        execute_confirmed_note_deletion(
+            db=db_session,
+            action_id=confirmation.action_id,
+        )
+
+    db_session.refresh(confirmation)
+
+    assert confirmation.status == "approved"
+
+
+def test_note_confirmation_is_rejected_by_task_deletion(db_session):
+    """Test that task deletion cannot execute a note confirmation."""
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_note",
+        target_id="123",
+        action_data={"note_id": 123},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Unsupported confirmation action",
+    ):
+        execute_confirmed_task_deletion(
+            db=db_session,
+            action_id=confirmation.action_id,
+        )
+
+    db_session.refresh(confirmation)
+
     assert confirmation.status == "approved"

@@ -11,9 +11,16 @@ from lifeflow.backend.repositories.confirmation_repository import (
     get_confirmation_by_action_id,
     update_confirmation_status,
 )
+from lifeflow.backend.repositories.note_repository import (
+    delete_note_without_commit,
+    get_note_by_id,
+)
 from lifeflow.backend.repositories.task_repository import (
     delete_task_without_commit,
     get_task_by_id,
+)
+from lifeflow.backend.services.calendar_service import (
+    delete_calendar_event,
 )
 
 
@@ -128,6 +135,95 @@ def execute_confirmed_task_deletion(
     try:
         delete_task_without_commit(db=db, task=task)
         confirmation.status = "executed"
+        db.commit()
+        db.refresh(confirmation)
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return confirmation
+
+
+def execute_confirmed_note_deletion(
+    db: Session,
+    action_id: str,
+) -> ActionConfirmation:
+    """Execute an approved note deletion atomically."""
+
+    confirmation = get_confirmation_by_action_id(
+        db=db,
+        action_id=action_id,
+        for_update=True,
+    )
+
+    if confirmation is None:
+        raise ValueError("Action confirmation not found.")
+
+    if confirmation.status != "approved":
+        raise ValueError("Action has not been approved or was already processed.")
+
+    if confirmation.action_type != "delete_note":
+        raise ValueError("Unsupported confirmation action.")
+
+    try:
+        note_id = int(confirmation.target_id)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid note ID in confirmation.") from exc
+
+    note = get_note_by_id(db=db, note_id=note_id)
+
+    if note is None:
+        raise ValueError("The note no longer exists.")
+
+    try:
+        delete_note_without_commit(db=db, note=note)
+        confirmation.status = "executed"
+
+        db.commit()
+        db.refresh(confirmation)
+
+    except Exception:
+        db.rollback()
+        raise
+
+    return confirmation
+
+
+def execute_confirmed_calendar_event_deletion(
+    db: Session,
+    action_id: str,
+) -> ActionConfirmation:
+    """Execute an approved Google Calendar event deletion."""
+
+    confirmation = get_confirmation_by_action_id(
+        db=db,
+        action_id=action_id,
+        for_update=True,
+    )
+
+    if confirmation is None:
+        raise ValueError("Action confirmation not found.")
+
+    if confirmation.status != "approved":
+        raise ValueError("Action has not been approved or was already processed.")
+
+    if confirmation.action_type != "delete_calendar_event":
+        raise ValueError("Unsupported confirmation action.")
+
+    event_id = confirmation.target_id
+
+    if not event_id:
+        raise ValueError("Invalid calendar event ID in confirmation.")
+
+    try:
+        delete_calendar_event(
+            db=db,
+            event_id=event_id,
+        )
+
+        confirmation.status = "executed"
+
         db.commit()
         db.refresh(confirmation)
 
