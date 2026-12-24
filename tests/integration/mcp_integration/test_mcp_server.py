@@ -644,3 +644,118 @@ def test_calendar_event_deletion_workflow(mcp_db_session, monkeypatch):
             assert deleted_events == [event_id]
 
     asyncio.run(run_test())
+
+
+def test_resource_discovery():
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.list_resources()
+
+            resource_uris = {str(resource.uri) for resource in result.resources}
+
+            assert "lifeflow://tasks" in resource_uris
+            assert "lifeflow://notes" in resource_uris
+            assert "lifeflow://calendar/events" in resource_uris
+
+    asyncio.run(run_test())
+
+
+def test_task_resource(mcp_db_session):
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.read_resource("lifeflow://tasks")
+
+            assert result.contents
+            assert result.contents[0].text is not None
+
+    asyncio.run(run_test())
+
+
+def test_note_resource(mcp_db_session):
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.read_resource("lifeflow://notes")
+
+            assert result.contents
+            assert result.contents[0].text is not None
+
+    asyncio.run(run_test())
+
+
+def test_calendar_resource(mcp_db_session, monkeypatch):
+    monkeypatch.setattr(
+        "lifeflow.mcp_server.server.list_calendar_events",
+        lambda db, max_results=20: [],
+    )
+
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.read_resource("lifeflow://calendar/events")
+
+            assert result.contents
+            assert result.contents[0].text is not None
+
+    asyncio.run(run_test())
+
+
+def test_prompt_discovery():
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.list_prompts()
+
+            prompt_names = {prompt.name for prompt in result.prompts}
+
+            assert "daily_planning" in prompt_names
+            assert "prioritize_tasks" in prompt_names
+            assert "meeting_preparation" in prompt_names
+
+    asyncio.run(run_test())
+
+
+def test_daily_planning_prompt():
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.get_prompt(
+                "daily_planning",
+                arguments={
+                    "planning_date": "2026-12-24",
+                    "focus": "interview preparation",
+                },
+            )
+
+            assert result.messages
+            assert "2026-12-24" in result.messages[0].content.text
+            assert "interview preparation" in result.messages[0].content.text
+
+    asyncio.run(run_test())
+
+
+def test_prioritize_tasks_prompt_default_argument():
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.get_prompt("prioritize_tasks")
+
+            assert result.messages
+            assert "complete the most important work" in result.messages[0].content.text
+
+    asyncio.run(run_test())
+
+
+def test_meeting_preparation_prompt():
+    async def run_test():
+        async with Client(mcp_server) as client:
+            result = await client.get_prompt(
+                "meeting_preparation",
+                arguments={
+                    "meeting_title": "Project Review",
+                    "preparation_goal": "review project milestones",
+                },
+            )
+
+            assert result.messages
+            prompt_text = result.messages[0].content.text
+
+            assert "Project Review" in prompt_text
+            assert "review project milestones" in prompt_text
+
+    asyncio.run(run_test())

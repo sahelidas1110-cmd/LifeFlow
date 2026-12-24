@@ -1,5 +1,6 @@
 """LifeFlow MCP server initialization."""
 
+import json
 from datetime import datetime
 from typing import Any
 
@@ -481,3 +482,145 @@ def execute_note_deletion(action_id: str) -> dict[str, str]:
             "status": confirmation.status,
             "message": "The approved note deletion was executed successfully.",
         }
+
+
+@mcp_server.resource("lifeflow://tasks")
+def get_tasks_resource() -> str:
+    """Expose current LifeFlow tasks as an MCP resource."""
+
+    db = SessionLocal()
+
+    try:
+        tasks = get_all_tasks_service(db)
+
+        task_data = [
+            TaskResponse.model_validate(task).model_dump(mode="json") for task in tasks
+        ]
+
+        return json.dumps(task_data, indent=2)
+
+    finally:
+        db.close()
+
+
+@mcp_server.resource("lifeflow://notes")
+def get_notes_resource() -> str:
+    """Expose current LifeFlow notes as an MCP resource."""
+
+    db = SessionLocal()
+
+    try:
+        notes = get_all_notes_service(db)
+
+        note_data = [
+            NoteResponse.model_validate(note).model_dump(mode="json") for note in notes
+        ]
+
+        return json.dumps(note_data, indent=2)
+
+    finally:
+        db.close()
+
+
+@mcp_server.resource("lifeflow://calendar/events")
+def get_calendar_events_resource() -> str:
+    """Expose upcoming Google Calendar events as an MCP resource."""
+
+    db = SessionLocal()
+
+    try:
+        events = list_calendar_events(db=db, max_results=20)
+
+        return json.dumps(events, indent=2)
+
+    finally:
+        db.close()
+
+
+@mcp_server.prompt()
+def daily_planning(
+    planning_date: str,
+    focus: str = "balanced productivity",
+) -> str:
+    """Generate a reusable prompt for daily productivity planning."""
+
+    return f"""
+    Create a practical daily productivity plan.
+
+    Planning date: {planning_date}
+    Main focus: {focus}
+
+    Use the available LifeFlow task and calendar resources
+    to understand the user's pending work and scheduled events.
+
+    Your responsibilities:
+    1. Identify important pending tasks.
+    2. Consider task priorities and due dates.
+    3. Account for scheduled calendar events.
+    4. Suggest a realistic order for completing tasks.
+    5. Include reasonable breaks.
+    6. Highlight deadlines and potential scheduling conflicts.
+
+    Do not create, update, or delete any tasks or calendar events.
+    Present the final plan in a clear, structured format.
+    """
+
+
+@mcp_server.prompt()
+def prioritize_tasks(
+    planning_goal: str = "complete the most important work",
+) -> str:
+    """Generate a reusable prompt for prioritizing LifeFlow tasks."""
+
+    return f"""
+    Help the user prioritize their pending LifeFlow tasks.
+
+    Planning goal: {planning_goal}
+
+    Use the available LifeFlow task resource to understand
+    the user's current tasks.
+
+    Evaluate tasks using:
+    1. Task priority.
+    2. Due dates and urgency.
+    3. Importance to the user's planning goal.
+    4. Dependencies or scheduling constraints, if available.
+
+    Group tasks into:
+    - High priority: Address first.
+    - Medium priority: Schedule next.
+    - Low priority: Complete when time permits.
+
+    Explain why each task belongs in its group.
+
+    Do not create, update, complete, or delete any tasks.
+    """
+
+
+@mcp_server.prompt()
+def meeting_preparation(
+    meeting_title: str,
+    preparation_goal: str = "prepare effectively for the meeting",
+) -> str:
+    """Generate a reusable prompt for meeting preparation."""
+
+    return f"""
+    Help the user prepare for an upcoming meeting.
+
+    Meeting: {meeting_title}
+    Preparation goal: {preparation_goal}
+
+    Use the available LifeFlow calendar and notes resources
+    to identify relevant meeting information and context.
+
+    Your responsibilities:
+    1. Identify the relevant meeting details.
+    2. Find useful context from available notes.
+    3. Suggest important topics to discuss.
+    4. Prepare a list of questions.
+    5. Highlight any preparation tasks.
+    6. Provide a concise meeting preparation checklist.
+
+    Do not create, update, or delete calendar events, notes, or tasks.
+    Clearly distinguish available information from assumptions.
+    """
