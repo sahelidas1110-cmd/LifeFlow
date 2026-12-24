@@ -1,6 +1,7 @@
 """Integration tests for action confirmation services."""
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pytest
 
@@ -8,6 +9,7 @@ from lifeflow.backend.models.note import Note
 from lifeflow.backend.models.task import Task
 from lifeflow.backend.services.confirmation_service import (
     create_pending_confirmation,
+    execute_confirmed_action,
     execute_confirmed_note_deletion,
     execute_confirmed_task_deletion,
     get_pending_confirmation,
@@ -524,3 +526,145 @@ def test_note_confirmation_is_rejected_by_task_deletion(db_session):
     db_session.refresh(confirmation)
 
     assert confirmation.status == "approved"
+
+
+def test_execute_confirmed_action_routes_task_deletion(db_session):
+    """Test that the dispatcher routes task deletion correctly."""
+
+    task = Task(
+        title="Dispatcher test task",
+        priority="medium",
+        status="pending",
+    )
+    db_session.add(task)
+    db_session.commit()
+    db_session.refresh(task)
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_task",
+        target_id=str(task.id),
+        action_data={"task_id": task.id},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    result = execute_confirmed_action(
+        db=db_session,
+        action_id=confirmation.action_id,
+    )
+
+    assert result.status == "executed"
+    assert db_session.get(Task, task.id) is None
+
+
+def test_execute_confirmed_action_routes_note_deletion(db_session):
+    """Test that the dispatcher routes note deletion correctly."""
+
+    note = Note(
+        title="Dispatcher test note",
+        content="Testing dispatcher routing.",
+        category="Testing",
+    )
+    db_session.add(note)
+    db_session.commit()
+    db_session.refresh(note)
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_note",
+        target_id=str(note.id),
+        action_data={"note_id": note.id},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    result = execute_confirmed_action(
+        db=db_session,
+        action_id=confirmation.action_id,
+    )
+
+    assert result.status == "executed"
+    assert db_session.get(Note, note.id) is None
+
+
+def test_execute_confirmed_action_rejects_unsupported_action(db_session):
+    """Test that the dispatcher rejects unsupported action types."""
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="unsupported_action",
+        target_id="123",
+        action_data={},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Unsupported confirmation action",
+    ):
+        execute_confirmed_action(
+            db=db_session,
+            action_id=confirmation.action_id,
+        )
+
+    db_session.refresh(confirmation)
+    assert confirmation.status == "approved"
+
+
+def test_execute_confirmed_action_rejects_unknown_confirmation(db_session):
+    """Test that the dispatcher rejects an unknown confirmation ID."""
+
+    with pytest.raises(
+        ValueError,
+        match="Action confirmation not found",
+    ):
+        execute_confirmed_action(
+            db=db_session,
+            action_id="unknown-action",
+        )
+
+
+def test_execute_confirmed_action_routes_calendar_deletion(db_session):
+    """Test that the dispatcher routes calendar deletion correctly."""
+
+    confirmation = create_pending_confirmation(
+        db=db_session,
+        action_type="delete_calendar_event",
+        target_id="test-calendar-event-123",
+        action_data={"event_id": "test-calendar-event-123"},
+    )
+
+    process_confirmation(
+        db=db_session,
+        action_id=confirmation.action_id,
+        decision="approved",
+    )
+
+    with patch(
+        "lifeflow.backend.services.confirmation_service.delete_calendar_event"
+    ) as mock_delete_calendar_event:
+        result = execute_confirmed_action(
+            db=db_session,
+            action_id=confirmation.action_id,
+        )
+
+    assert result.status == "executed"
+
+    mock_delete_calendar_event.assert_called_once_with(
+        db=db_session,
+        event_id="test-calendar-event-123",
+    )

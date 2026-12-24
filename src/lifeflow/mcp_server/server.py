@@ -4,9 +4,11 @@ import asyncio
 import json
 from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from mcp.server import MCPServer
 
+from lifeflow.backend.core.config import settings
 from lifeflow.backend.database.session import SessionLocal
 from lifeflow.backend.schemas.note import (
     NoteCreate,
@@ -81,6 +83,14 @@ def create_calendar_event_tool(
 ) -> dict[str, Any]:
     """Create an event in the connected Google Calendar."""
 
+    timezone = ZoneInfo(settings.app_timezone)
+
+    if start_datetime.tzinfo is None:
+        start_datetime = start_datetime.replace(tzinfo=timezone)
+
+    if end_datetime.tzinfo is None:
+        end_datetime = end_datetime.replace(tzinfo=timezone)
+
     with SessionLocal() as db:
         return create_calendar_event(
             db=db,
@@ -121,6 +131,14 @@ def check_calendar_availability_tool(
     end_datetime: datetime,
 ) -> dict[str, Any]:
     """Check busy periods in the connected Google Calendar."""
+
+    timezone = ZoneInfo(settings.app_timezone)
+
+    if start_datetime.tzinfo is None:
+        start_datetime = start_datetime.replace(tzinfo=timezone)
+
+    if end_datetime.tzinfo is None:
+        end_datetime = end_datetime.replace(tzinfo=timezone)
 
     with SessionLocal() as db:
         return check_calendar_availability(

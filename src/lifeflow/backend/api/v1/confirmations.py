@@ -10,7 +10,7 @@ from lifeflow.backend.schemas.confirmation import (
     ActionExecutionRequest,
 )
 from lifeflow.backend.services.confirmation_service import (
-    execute_confirmed_task_deletion,
+    execute_confirmed_action,
     process_confirmation,
 )
 
@@ -60,7 +60,7 @@ def execute_action(
     """Execute an approved destructive action."""
 
     try:
-        confirmation = execute_confirmed_task_deletion(
+        confirmation = execute_confirmed_action(
             db=db,
             action_id=request.action_id,
         )

@@ -232,3 +232,34 @@ def execute_confirmed_calendar_event_deletion(
         raise
 
     return confirmation
+
+
+def execute_confirmed_action(
+    db: Session,
+    action_id: str,
+) -> ActionConfirmation:
+    """Execute an approved destructive action based on its type."""
+
+    confirmation = get_confirmation_by_action_id(
+        db=db,
+        action_id=action_id,
+    )
+
+    if confirmation is None:
+        raise ValueError("Action confirmation not found.")
+
+    action_handlers = {
+        "delete_task": execute_confirmed_task_deletion,
+        "delete_note": execute_confirmed_note_deletion,
+        "delete_calendar_event": execute_confirmed_calendar_event_deletion,
+    }
+
+    handler = action_handlers.get(confirmation.action_type)
+
+    if handler is None:
+        raise ValueError("Unsupported confirmation action.")
+
+    return handler(
+        db=db,
+        action_id=action_id,
+    )

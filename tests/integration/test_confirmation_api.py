@@ -64,7 +64,7 @@ def test_execute_confirmed_action(client, monkeypatch):
 
     monkeypatch.setattr(
         confirmation_api,
-        "execute_confirmed_task_deletion",
+        "execute_confirmed_action",
         mock_execute,
     )
 
@@ -93,7 +93,7 @@ def test_execute_unapproved_action_returns_400(client, monkeypatch):
 
     monkeypatch.setattr(
         confirmation_api,
-        "execute_confirmed_task_deletion",
+        "execute_confirmed_action",
         mock_execute,
     )
 

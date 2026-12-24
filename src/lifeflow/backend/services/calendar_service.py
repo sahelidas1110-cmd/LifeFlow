@@ -186,7 +186,7 @@ def create_calendar_event(
 
     service = get_calendar_api_client(db)
 
-    return (
+    created_event = (
         service.events()
         .insert(
             calendarId="primary",
@@ -194,6 +194,8 @@ def create_calendar_event(
         )
         .execute()
     )
+
+    return created_event
 
 
 def update_calendar_event(

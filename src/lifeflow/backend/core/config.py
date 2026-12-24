@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
 
+    # MCP configuration
+    mcp_server_url: str = "http://127.0.0.1:8001/mcp"
+
+    app_timezone: str = "UTC"
+
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = "http://localhost:8000/api/v1/calendar/callback"
