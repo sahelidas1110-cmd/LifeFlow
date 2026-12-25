@@ -1,5 +1,7 @@
 """Google Calendar API endpoints."""
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -13,9 +15,21 @@ from lifeflow.backend.integrations.google_calendar.oauth import (
     store_oauth_state,
     validate_oauth_state,
 )
+from lifeflow.backend.schemas.calendar import (
+    CalendarAvailabilityRequest,
+    CalendarEventCreate,
+    CalendarEventUpdate,
+)
 from lifeflow.backend.services.calendar_service import (
+    check_calendar_availability,
+    create_calendar_event,
+    get_calendar_event,
     list_calendar_events,
     save_calendar_credentials,
+    update_calendar_event,
+)
+from lifeflow.backend.services.confirmation_service import (
+    create_pending_confirmation,
 )
 
 calendar_router = APIRouter(
@@ -105,16 +119,160 @@ def google_calendar_callback(
 def get_calendar_events(
     db: Session = Depends(get_db),
     max_results: int = Query(default=20, ge=1, le=100),
+    start_datetime: datetime | None = Query(default=None),
+    end_datetime: datetime | None = Query(default=None),
 ) -> dict:
-    """Retrieve upcoming events from Google Calendar."""
+    """Retrieve upcoming Google Calendar events within an optional date range."""
 
-    events = list_calendar_events(
+    try:
+        events = list_calendar_events(
+            db=db,
+            max_results=max_results,
+            start_datetime=start_datetime,
+            end_datetime=end_datetime,
+        )
+
+        return {
+            "success": True,
+            "message": "Calendar events retrieved successfully.",
+            "data": events,
+        }
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@calendar_router.get("/events/{event_id}")
+def get_calendar_event_endpoint(
+    event_id: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Retrieve a single Google Calendar event."""
+
+    event = get_calendar_event(
         db=db,
-        max_results=max_results,
+        event_id=event_id,
     )
 
     return {
         "success": True,
-        "message": "Calendar events retrieved successfully.",
-        "data": events,
+        "message": "Calendar event retrieved successfully.",
+        "data": event,
     }
+
+
+@calendar_router.post("/events", status_code=status.HTTP_201_CREATED)
+def create_calendar_event_endpoint(
+    request: CalendarEventCreate,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Create a new event in Google Calendar."""
+
+    try:
+        event = create_calendar_event(
+            db=db,
+            summary=request.summary,
+            description=request.description,
+            start_datetime=request.start_datetime,
+            end_datetime=request.end_datetime,
+            time_zone=request.time_zone,
+        )
+
+        return {
+            "success": True,
+            "message": "Calendar event created successfully.",
+            "data": event,
+        }
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@calendar_router.patch("/events/{event_id}")
+def update_calendar_event_endpoint(
+    event_id: str,
+    request: CalendarEventUpdate,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Update an existing Google Calendar event."""
+
+    try:
+        update_data = request.model_dump(exclude_unset=True)
+
+        event = update_calendar_event(
+            db=db,
+            event_id=event_id,
+            **update_data,
+        )
+
+        return {
+            "success": True,
+            "message": "Calendar event updated successfully.",
+            "data": event,
+        }
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@calendar_router.post("/availability")
+def check_calendar_availability_endpoint(
+    request: CalendarAvailabilityRequest,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Check availability in Google Calendar."""
+
+    availability = check_calendar_availability(
+        db=db,
+        start_datetime=request.start_datetime,
+        end_datetime=request.end_datetime,
+    )
+
+    return {
+        "success": True,
+        "message": "Calendar availability retrieved successfully.",
+        "data": availability,
+    }
+
+
+@calendar_router.delete("/events/{event_id}")
+def request_calendar_event_deletion(
+    event_id: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Request confirmation before deleting a Calendar event."""
+
+    try:
+        confirmation = create_pending_confirmation(
+            db=db,
+            action_type="delete_calendar_event",
+            target_id=event_id,
+            action_data={
+                "event_id": event_id,
+            },
+        )
+
+        return {
+            "success": True,
+            "message": "Calendar event deletion requires confirmation.",
+            "data": {
+                "action_id": confirmation.action_id,
+                "status": confirmation.status,
+                "event_id": event_id,
+            },
+        }
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc

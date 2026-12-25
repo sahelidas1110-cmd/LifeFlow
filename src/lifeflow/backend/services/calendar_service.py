@@ -133,24 +133,58 @@ def refresh_calendar_credentials(
 def list_calendar_events(
     db: Session,
     max_results: int = 20,
+    start_datetime: datetime | None = None,
+    end_datetime: datetime | None = None,
 ) -> list[dict]:
-    """Retrieve upcoming events from the primary Google Calendar."""
+    """Retrieve calendar events within an optional date range."""
+
+    if start_datetime is not None and start_datetime.tzinfo is None:
+        raise ValueError("Start datetime must include timezone information.")
+
+    if end_datetime is not None and end_datetime.tzinfo is None:
+        raise ValueError("End datetime must include timezone information.")
+
+    effective_start = start_datetime or datetime.now(timezone.utc)
+
+    if end_datetime is not None and end_datetime <= effective_start:
+        raise ValueError("End time must be after start time.")
 
     service = get_calendar_api_client(db)
 
-    events_result = (
+    query_parameters = {
+        "calendarId": "primary",
+        "maxResults": max_results,
+        "timeMin": effective_start.isoformat(),
+        "singleEvents": True,
+        "orderBy": "startTime",
+    }
+
+    if end_datetime is not None:
+        query_parameters["timeMax"] = end_datetime.isoformat()
+
+    events_result = service.events().list(**query_parameters).execute()
+
+    return events_result.get("items", [])
+
+
+def get_calendar_event(
+    db: Session,
+    event_id: str,
+) -> dict:
+    """Retrieve a single event from the primary Google Calendar."""
+
+    service = get_calendar_api_client(db)
+
+    event = (
         service.events()
-        .list(
+        .get(
             calendarId="primary",
-            maxResults=max_results,
-            timeMin=datetime.now(timezone.utc).isoformat(),
-            singleEvents=True,
-            orderBy="startTime",
+            eventId=event_id,
         )
         .execute()
     )
 
-    return events_result.get("items", [])
+    return event
 
 
 def create_calendar_event(

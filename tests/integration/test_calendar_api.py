@@ -430,4 +430,259 @@ def test_get_calendar_events(client, monkeypatch):
     mock_list_events.assert_called_once_with(
         db=mock_list_events.call_args.kwargs["db"],
         max_results=10,
+        start_datetime=None,
+        end_datetime=None,
+    )
+
+
+def test_create_calendar_event(client, monkeypatch):
+    """Test creating a Google Calendar event."""
+
+    expected_event = {
+        "id": "event-789",
+        "summary": "LifeFlow API test meeting",
+    }
+
+    mock_create_event = MagicMock(return_value=expected_event)
+
+    monkeypatch.setattr(
+        calendar_api,
+        "create_calendar_event",
+        mock_create_event,
+    )
+
+    response = client.post(
+        "/api/v1/calendar/events",
+        json={
+            "summary": "LifeFlow API test meeting",
+            "description": "Testing event creation.",
+            "start_datetime": "2026-12-26T15:00:00+05:30",
+            "end_datetime": "2026-12-26T15:30:00+05:30",
+            "time_zone": "Asia/Kolkata",
+        },
+    )
+
+    assert response.status_code == 201
+
+    assert response.json() == {
+        "success": True,
+        "message": "Calendar event created successfully.",
+        "data": expected_event,
+    }
+
+    mock_create_event.assert_called_once()
+
+    call_kwargs = mock_create_event.call_args.kwargs
+
+    assert call_kwargs["summary"] == "LifeFlow API test meeting"
+    assert call_kwargs["description"] == "Testing event creation."
+    assert call_kwargs["time_zone"] == "Asia/Kolkata"
+
+
+def test_update_calendar_event(client, monkeypatch):
+    """Test updating an existing Google Calendar event."""
+
+    expected_event = {
+        "id": "event-789",
+        "summary": "Updated LifeFlow meeting",
+    }
+
+    mock_update_event = MagicMock(return_value=expected_event)
+
+    monkeypatch.setattr(
+        calendar_api,
+        "update_calendar_event",
+        mock_update_event,
+    )
+
+    response = client.patch(
+        "/api/v1/calendar/events/event-789",
+        json={
+            "summary": "Updated LifeFlow meeting",
+            "description": "Updated meeting description.",
+        },
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "success": True,
+        "message": "Calendar event updated successfully.",
+        "data": expected_event,
+    }
+
+    mock_update_event.assert_called_once()
+
+    call_kwargs = mock_update_event.call_args.kwargs
+
+    assert call_kwargs["event_id"] == "event-789"
+    assert call_kwargs["summary"] == "Updated LifeFlow meeting"
+    assert call_kwargs["description"] == "Updated meeting description."
+
+
+def test_check_calendar_availability(client, monkeypatch):
+    """Test checking Google Calendar availability."""
+
+    expected_availability = {
+        "time_min": "2026-12-26T14:00:00+05:30",
+        "time_max": "2026-12-26T16:00:00+05:30",
+        "busy": [
+            {
+                "start": "2026-12-26T09:30:00Z",
+                "end": "2026-12-26T10:00:00Z",
+            }
+        ],
+        "errors": [],
+    }
+
+    mock_check_availability = MagicMock(return_value=expected_availability)
+
+    monkeypatch.setattr(
+        calendar_api,
+        "check_calendar_availability",
+        mock_check_availability,
+    )
+
+    response = client.post(
+        "/api/v1/calendar/availability",
+        json={
+            "start_datetime": "2026-12-26T14:00:00+05:30",
+            "end_datetime": "2026-12-26T16:00:00+05:30",
+        },
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "success": True,
+        "message": "Calendar availability retrieved successfully.",
+        "data": expected_availability,
+    }
+
+    mock_check_availability.assert_called_once()
+
+    call_kwargs = mock_check_availability.call_args.kwargs
+
+    assert call_kwargs["start_datetime"].isoformat() == ("2026-12-26T14:00:00+05:30")
+    assert call_kwargs["end_datetime"].isoformat() == ("2026-12-26T16:00:00+05:30")
+
+
+def test_request_calendar_event_deletion(client, monkeypatch):
+    """Test requesting confirmation before deleting a Calendar event."""
+
+    expected_confirmation = SimpleNamespace(
+        action_id="test-action-123",
+        status="pending",
+    )
+
+    mock_create_confirmation = MagicMock(return_value=expected_confirmation)
+
+    monkeypatch.setattr(
+        calendar_api,
+        "create_pending_confirmation",
+        mock_create_confirmation,
+    )
+
+    response = client.delete(
+        "/api/v1/calendar/events/event-123",
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "success": True,
+        "message": "Calendar event deletion requires confirmation.",
+        "data": {
+            "action_id": "test-action-123",
+            "status": "pending",
+            "event_id": "event-123",
+        },
+    }
+
+    mock_create_confirmation.assert_called_once_with(
+        db=mock_create_confirmation.call_args.kwargs["db"],
+        action_type="delete_calendar_event",
+        target_id="event-123",
+        action_data={"event_id": "event-123"},
+    )
+
+
+def test_get_calendar_events_with_date_range(client, monkeypatch):
+    """Test retrieving Google Calendar events within a date range."""
+
+    expected_events = [
+        {
+            "id": "event-456",
+            "summary": "Date range test meeting",
+        }
+    ]
+
+    mock_list_events = MagicMock(return_value=expected_events)
+
+    monkeypatch.setattr(
+        calendar_api,
+        "list_calendar_events",
+        mock_list_events,
+    )
+
+    start_datetime = "2026-12-26T00:00:00+05:30"
+    end_datetime = "2026-12-27T00:00:00+05:30"
+
+    response = client.get(
+        "/api/v1/calendar/events",
+        params={
+            "max_results": 10,
+            "start_datetime": start_datetime,
+            "end_datetime": end_datetime,
+        },
+    )
+
+    assert response.status_code == 200
+
+    assert response.json()["data"] == expected_events
+
+    mock_list_events.assert_called_once_with(
+        db=mock_list_events.call_args.kwargs["db"],
+        max_results=10,
+        start_datetime=mock_list_events.call_args.kwargs["start_datetime"],
+        end_datetime=mock_list_events.call_args.kwargs["end_datetime"],
+    )
+
+    call_kwargs = mock_list_events.call_args.kwargs
+
+    assert call_kwargs["start_datetime"].isoformat() == start_datetime
+    assert call_kwargs["end_datetime"].isoformat() == end_datetime
+
+
+def test_get_calendar_event(client, monkeypatch):
+    """Test retrieving a single Google Calendar event."""
+
+    expected_event = {
+        "id": "event-123",
+        "summary": "LifeFlow test meeting",
+    }
+
+    mock_get_event = MagicMock(return_value=expected_event)
+
+    monkeypatch.setattr(
+        calendar_api,
+        "get_calendar_event",
+        mock_get_event,
+    )
+
+    response = client.get(
+        "/api/v1/calendar/events/event-123",
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "success": True,
+        "message": "Calendar event retrieved successfully.",
+        "data": expected_event,
+    }
+
+    mock_get_event.assert_called_once_with(
+        db=mock_get_event.call_args.kwargs["db"],
+        event_id="event-123",
     )
