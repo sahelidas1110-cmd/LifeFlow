@@ -12,6 +12,9 @@ ai_router = APIRouter(prefix="/ai", tags=["AI Assistant"])
 async def chat_with_ai(request: AIChatRequest) -> AIChatResponse:
     """Generate an AI response using the LifeFlow MCP tools."""
 
-    response = await generate_ai_response_async(request.message)
+    response = await generate_ai_response_async(
+        message=request.message,
+        conversation_history=request.conversation_history,
+    )
 
     return AIChatResponse(message=response)

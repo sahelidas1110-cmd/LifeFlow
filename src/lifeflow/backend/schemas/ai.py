@@ -1,6 +1,19 @@
 """Pydantic schemas for the AI Assistant."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class AIChatMessage(BaseModel):
+    """A single message in the AI conversation history."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(
+        min_length=1,
+        max_length=4000,
+        description="Content of the conversation message.",
+    )
 
 
 class AIChatRequest(BaseModel):
@@ -11,7 +24,13 @@ class AIChatRequest(BaseModel):
     message: str = Field(
         min_length=1,
         max_length=4000,
-        description="Natural-language message from the user.",
+        description="Latest natural-language message from the user.",
+    )
+
+    conversation_history: list[AIChatMessage] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Previous user and assistant messages.",
     )
 
 

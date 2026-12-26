@@ -14,6 +14,7 @@ from lifeflow.backend.integrations.openai.client import (
     get_async_openai_client,
     get_openai_client,
 )
+from lifeflow.backend.schemas.ai import AIChatMessage
 
 
 def generate_ai_response(message: str) -> str:
@@ -38,8 +39,11 @@ def generate_ai_response(message: str) -> str:
     name="LifeFlow AI Assistant",
     run_type="chain",
 )
-async def generate_ai_response_async(message: str) -> str:
-    """Generate an AI response using MCP tools when needed."""
+async def generate_ai_response_async(
+    message: str,
+    conversation_history: list[AIChatMessage] | None = None,
+) -> str:
+    """Generate an AI response using MCP tools and conversation history."""
 
     messages = [
         {
@@ -47,15 +51,25 @@ async def generate_ai_response_async(message: str) -> str:
             "content": (
                 "You are LifeFlow, a personal productivity assistant. "
                 "Use available tools when they help answer the user's request. "
+                "Use conversation history to understand references to "
+                "previously discussed tasks, notes, and calendar events. "
                 "Never claim an action succeeded unless the tool confirms it. "
                 "Never approve or execute destructive actions on the user's behalf."
             ),
-        },
+        }
+    ]
+
+    if conversation_history:
+        messages.extend(
+            previous_message.model_dump() for previous_message in conversation_history
+        )
+
+    messages.append(
         {
             "role": "user",
             "content": message,
-        },
-    ]
+        }
+    )
 
     async with get_async_openai_client() as openai_client:
         async with create_mcp_client() as mcp_client:
@@ -80,7 +94,6 @@ async def generate_ai_response_async(message: str) -> str:
 
                 for tool_call in assistant_message.tool_calls:
                     tool_name = tool_call.function.name
-
                     arguments = json.loads(tool_call.function.arguments)
 
                     tool_result = await execute_mcp_tool(

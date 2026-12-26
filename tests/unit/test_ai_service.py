@@ -3,11 +3,12 @@
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
+from lifeflow.backend.schemas.ai import AIChatMessage
 from lifeflow.backend.services import ai_service
 
 
 def test_generate_ai_response(monkeypatch):
-    """Test generating an AI response."""
+    """Test generating a synchronous AI response."""
 
     expected_response = "You have three pending tasks."
 
@@ -40,9 +41,20 @@ def test_generate_ai_response(monkeypatch):
 
 
 def test_generate_ai_response_async_without_tool_calls(monkeypatch):
-    """Test generating an AI response when no MCP tool is needed."""
+    """Test AI response with conversation history and no MCP tool calls."""
 
-    expected_response = "Hello! How can I help you?"
+    expected_response = "I've updated the task description."
+
+    conversation_history = [
+        AIChatMessage(
+            role="user",
+            content="Create a task called Prepare LifeFlow demo.",
+        ),
+        AIChatMessage(
+            role="assistant",
+            content="Your task has been created.",
+        ),
+    ]
 
     mock_openai_client = MagicMock()
 
@@ -75,20 +87,65 @@ def test_generate_ai_response_async_without_tool_calls(monkeypatch):
         lambda: mock_mcp_context,
     )
 
-    result = asyncio.run(ai_service.generate_ai_response_async("Hello!"))
+    result = asyncio.run(
+        ai_service.generate_ai_response_async(
+            message="Add a description to it.",
+            conversation_history=conversation_history,
+        )
+    )
 
     assert result == expected_response
 
     mock_mcp_client.list_tools.assert_awaited_once()
-    mock_openai_client.chat.completions.create.assert_awaited_once()
+
+    mock_openai_client.chat.completions.create.assert_awaited_once_with(
+        model=ai_service.settings.openai_model,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are LifeFlow, a personal productivity assistant. "
+                    "Use available tools when they help answer the user's request. "
+                    "Use conversation history to understand references to "
+                    "previously discussed tasks, notes, and calendar events. "
+                    "Never claim an action succeeded unless the tool confirms it. "
+                    "Never approve or execute destructive actions on the user's behalf."
+                ),
+            },
+            {
+                "role": "user",
+                "content": "Create a task called Prepare LifeFlow demo.",
+            },
+            {
+                "role": "assistant",
+                "content": "Your task has been created.",
+            },
+            {
+                "role": "user",
+                "content": "Add a description to it.",
+            },
+        ],
+        tools=[],
+        tool_choice="auto",
+    )
 
 
 def test_generate_ai_response_async_executes_mcp_tool(monkeypatch):
-    """Test that the AI service executes an MCP tool and uses its result."""
+    """Test MCP tool execution while preserving conversation history."""
 
     expected_response = "You have two pending tasks."
 
-    # Mock OpenAI tool call
+    conversation_history = [
+        AIChatMessage(
+            role="user",
+            content="Show me my pending tasks.",
+        ),
+        AIChatMessage(
+            role="assistant",
+            content="You have two pending tasks.",
+        ),
+    ]
+
     mock_tool_call = MagicMock()
     mock_tool_call.id = "call_test_123"
     mock_tool_call.function.name = "get_tasks"
@@ -111,11 +168,9 @@ def test_generate_ai_response_async_executes_mcp_tool(monkeypatch):
         ],
     }
 
-    # First response requests an MCP tool.
     tool_call_response = MagicMock()
     tool_call_response.choices[0].message = mock_assistant_message
 
-    # Second response contains the final answer.
     final_response = MagicMock()
     final_response.choices[0].message.tool_calls = None
     final_response.choices[0].message.content = expected_response
@@ -129,7 +184,6 @@ def test_generate_ai_response_async_executes_mcp_tool(monkeypatch):
     mock_openai_context.__aenter__ = AsyncMock(return_value=mock_openai_client)
     mock_openai_context.__aexit__ = AsyncMock(return_value=None)
 
-    # Mock MCP client.
     mock_mcp_client = MagicMock()
     mock_mcp_client.list_tools = AsyncMock(return_value=MagicMock(tools=[MagicMock()]))
 
@@ -164,7 +218,10 @@ def test_generate_ai_response_async_executes_mcp_tool(monkeypatch):
     )
 
     result = asyncio.run(
-        ai_service.generate_ai_response_async("Show me my pending tasks.")
+        ai_service.generate_ai_response_async(
+            message="What about now?",
+            conversation_history=conversation_history,
+        )
     )
 
     assert result == expected_response
@@ -178,3 +235,22 @@ def test_generate_ai_response_async_executes_mcp_tool(monkeypatch):
     )
 
     assert mock_openai_client.chat.completions.create.await_count == 2
+
+    first_call = mock_openai_client.chat.completions.create.await_args_list[0]
+
+    assert first_call.kwargs["messages"][1:3] == [
+        {
+            "role": "user",
+            "content": "Show me my pending tasks.",
+        },
+        {
+            "role": "assistant",
+            "content": "You have two pending tasks.",
+        },
+    ]
+
+    assert first_call.kwargs["messages"][-1] == {
+        "role": "tool",
+        "tool_call_id": "call_test_123",
+        "content": '{"tasks": ["Task 1", "Task 2"]}',
+    }
