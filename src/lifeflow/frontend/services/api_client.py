@@ -53,5 +53,16 @@ class APIClient:
         response.raise_for_status()
         return response.json()
 
+    def patch(self, endpoint: str, data: dict) -> dict:
+        """Send a PATCH request to the LifeFlow backend."""
+
+        response = httpx.patch(
+            f"{self.base_url}{endpoint}",
+            json=data,
+            timeout=30.0,
+        )
+        response.raise_for_status()
+        return response.json()
+
 
 api_client = APIClient()

@@ -8,6 +8,9 @@ from lifeflow.backend.schemas.task import (
     TaskResponse,
     TaskUpdate,
 )
+from lifeflow.backend.services.confirmation_service import (
+    create_pending_confirmation,
+)
 from lifeflow.backend.services.task_service import (
     create_task_service,
     delete_task_service,
@@ -106,4 +109,36 @@ def delete_task_endpoint(
 
     return APIResponse(
         message="Task deleted successfully.",
+    )
+
+
+@router.post(
+    "/{task_id}/request-deletion",
+    response_model=APIResponse[dict],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def request_task_deletion_endpoint(
+    task_id: int,
+    db: Session = Depends(get_db),
+) -> APIResponse[dict]:
+    """Request confirmation before deleting a task."""
+
+    task = get_task_service(db, task_id)
+
+    confirmation = create_pending_confirmation(
+        db=db,
+        action_type="delete_task",
+        target_id=str(task.id),
+        action_data={
+            "task_id": task.id,
+            "title": task.title,
+        },
+    )
+
+    return APIResponse(
+        message="Task deletion confirmation requested.",
+        data={
+            "action_id": confirmation.action_id,
+            "status": confirmation.status,
+        },
     )

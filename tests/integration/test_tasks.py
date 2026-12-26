@@ -99,3 +99,32 @@ def test_get_nonexistent_task(client: TestClient):
     response = client.get("/api/v1/tasks/999999")
 
     assert response.status_code == 404
+
+
+def test_request_task_deletion(client: TestClient):
+    """Verify that requesting task deletion creates a pending confirmation."""
+
+    create_response = client.post(
+        "/api/v1/tasks",
+        json={"title": "Task awaiting deletion"},
+    )
+
+    task_id = create_response.json()["data"]["id"]
+
+    response = client.post(
+        f"/api/v1/tasks/{task_id}/request-deletion",
+    )
+
+    assert response.status_code == 202
+
+    data = response.json()
+
+    assert data["success"] is True
+    assert data["data"]["status"] == "pending"
+    assert data["data"]["action_id"]
+
+    # Verify that requesting deletion does not delete the task.
+    get_response = client.get(f"/api/v1/tasks/{task_id}")
+
+    assert get_response.status_code == 200
+    assert get_response.json()["data"]["id"] == task_id
