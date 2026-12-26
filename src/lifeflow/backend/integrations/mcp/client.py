@@ -69,3 +69,35 @@ async def execute_mcp_tool(
     return "\n".join(
         content.text for content in result.content if hasattr(content, "text")
     )
+
+
+async def read_mcp_resource(
+    client: Client,
+    resource_uri: str,
+) -> str:
+    """Read an MCP resource and return its text content."""
+
+    result = await client.read_resource(resource_uri)
+
+    return "\n".join(
+        content.text for content in result.contents if hasattr(content, "text")
+    )
+
+
+async def get_mcp_prompt(
+    client: Client,
+    prompt_name: str,
+    arguments: dict,
+) -> str:
+    """Retrieve an MCP prompt and return its text content."""
+
+    result = await client.get_prompt(
+        prompt_name,
+        arguments=arguments,
+    )
+
+    return "\n".join(
+        message.content.text
+        for message in result.messages
+        if hasattr(message.content, "text")
+    )
