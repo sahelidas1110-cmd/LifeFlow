@@ -8,6 +8,9 @@ from lifeflow.backend.schemas.note import (
     NoteResponse,
     NoteUpdate,
 )
+from lifeflow.backend.services.confirmation_service import (
+    create_pending_confirmation,
+)
 from lifeflow.backend.services.note_service import (
     create_note_service,
     delete_note_service,
@@ -127,4 +130,36 @@ def delete_note_endpoint(
 
     return APIResponse(
         message="Note deleted successfully.",
+    )
+
+
+@router.post(
+    "/{note_id}/request-deletion",
+    response_model=APIResponse[dict],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def request_note_deletion_endpoint(
+    note_id: int,
+    db: Session = Depends(get_db),
+) -> APIResponse[dict]:
+    """Request confirmation before deleting a note."""
+
+    note = get_note_service(db, note_id)
+
+    confirmation = create_pending_confirmation(
+        db=db,
+        action_type="delete_note",
+        target_id=str(note.id),
+        action_data={
+            "note_id": note.id,
+            "title": note.title,
+        },
+    )
+
+    return APIResponse(
+        message="Note deletion confirmation requested.",
+        data={
+            "action_id": confirmation.action_id,
+            "status": confirmation.status,
+        },
     )

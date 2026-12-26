@@ -218,3 +218,35 @@ def test_get_notes_with_invalid_limit(client: TestClient):
     )
 
     assert response.status_code == 422
+
+
+def test_request_note_deletion(client: TestClient):
+    """Verify that requesting note deletion creates a pending confirmation."""
+
+    create_response = client.post(
+        "/api/v1/notes",
+        json={
+            "title": "Note awaiting deletion",
+            "content": "This note should remain until confirmation.",
+        },
+    )
+
+    note_id = create_response.json()["data"]["id"]
+
+    response = client.post(
+        f"/api/v1/notes/{note_id}/request-deletion",
+    )
+
+    assert response.status_code == 202
+
+    data = response.json()
+
+    assert data["success"] is True
+    assert data["data"]["status"] == "pending"
+    assert data["data"]["action_id"]
+
+    # Verify that requesting deletion does not delete the note.
+    get_response = client.get(f"/api/v1/notes/{note_id}")
+
+    assert get_response.status_code == 200
+    assert get_response.json()["data"]["id"] == note_id

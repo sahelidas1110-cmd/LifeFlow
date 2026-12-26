@@ -11,11 +11,12 @@ class APIClient:
     def __init__(self) -> None:
         self.base_url = API_BASE_URL
 
-    def get(self, endpoint: str) -> dict:
-        """Send a GET request to the backend."""
+    def get(self, endpoint: str, params: dict | None = None) -> dict:
+        """Send a GET request to the backend with optional query parameters."""
 
         response = httpx.get(
             f"{self.base_url}{endpoint}",
+            params=params,
             timeout=30.0,
         )
         response.raise_for_status()

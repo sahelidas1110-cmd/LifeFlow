@@ -303,7 +303,6 @@ def render_tasks_page() -> None:
         st.info("No tasks available. Create your first task to get started.")
         return
 
-    
     st.write(f"Total tasks: {len(tasks)}")
 
     col1, col2 = st.columns(2)
@@ -313,9 +312,7 @@ def render_tasks_page() -> None:
             "Filter by Status",
             options=["all", "pending", "in_progress", "completed"],
             format_func=lambda value: (
-                "All Statuses"
-                if value == "all"
-                else value.replace("_", " ").title()
+                "All Statuses" if value == "all" else value.replace("_", " ").title()
             ),
         )
 
@@ -332,16 +329,12 @@ def render_tasks_page() -> None:
         task
         for task in tasks
         if (selected_status == "all" or task["status"] == selected_status)
-        and (
-            selected_priority == "all"
-            or task["priority"] == selected_priority
-        )
+        and (selected_priority == "all" or task["priority"] == selected_priority)
     ]
 
     st.caption(f"Showing {len(filtered_tasks)} of {len(tasks)} tasks.")
 
     for task in filtered_tasks:
-
         with st.container(border=True):
             st.markdown(f"**{task['title']}**")
 
@@ -363,7 +356,10 @@ def render_tasks_page() -> None:
             ):
                 request_task_deletion(task["id"])
 
-    render_task_deletion_confirmation()
+            pending_deletion = st.session_state.get("pending_task_deletion")
+
+            if pending_deletion and pending_deletion["task_id"] == task["id"]:
+                render_task_deletion_confirmation()
 
 
 render_tasks_page()
