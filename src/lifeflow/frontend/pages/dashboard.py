@@ -1,6 +1,7 @@
 """Dashboard page for LifeFlow."""
 
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 import httpx
 import streamlit as st
@@ -51,8 +52,64 @@ def get_upcoming_deadlines() -> list[dict]:
     )
 
 
+def get_recent_notes() -> list[dict]:
+    """Retrieve the three most recently updated notes."""
+
+    response = api_client.get(
+        "/notes",
+        params={"skip": 0, "limit": 100},
+    )
+
+    if not response.get("success"):
+        raise ValueError(response.get("message", "Unable to retrieve notes."))
+
+    notes = response.get("data", [])
+
+    recent_notes = sorted(
+        notes,
+        key=lambda note: datetime.fromisoformat(note["updated_at"]),
+        reverse=True,
+    )
+
+    return recent_notes[:3]
+
+
+def format_event_time(event: dict) -> str:
+    """Format a calendar event's start and end times."""
+
+    start = event.get("start", {})
+    end = event.get("end", {})
+
+    if start.get("date"):
+        return "All day"
+
+    start_datetime = datetime.fromisoformat(start["dateTime"]).astimezone(
+        ZoneInfo("Asia/Kolkata")
+    )
+
+    end_datetime = datetime.fromisoformat(end["dateTime"]).astimezone(
+        ZoneInfo("Asia/Kolkata")
+    )
+
+    return (
+        f"{start_datetime.strftime('%I:%M %p')} – {end_datetime.strftime('%I:%M %p')}"
+    )
+
+
 def render_dashboard() -> None:
     """Render the LifeFlow dashboard."""
+
+    st.markdown(
+        """
+        <style>
+            .block-container {
+                padding-top: 1.5rem;
+                padding-bottom: 1rem;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
     st.title("🌿 Welcome to LifeFlow")
     st.caption("Your personal productivity overview.")
@@ -98,16 +155,58 @@ def render_dashboard() -> None:
                 )
 
             events = response.get("data", [])
+            today = date.today()
 
-            if events:
-                st.info(
-                    f"{len(events)} calendar event(s) retrieved. "
-                    "Event display will be added after inspecting the event structure."
+            todays_events = []
+
+            for event in events:
+                event_start = event.get("start", {})
+
+                if event_start.get("dateTime"):
+                    event_date = (
+                        datetime.fromisoformat(event_start["dateTime"])
+                        .astimezone(ZoneInfo("Asia/Kolkata"))
+                        .date()
+                    )
+
+                elif event_start.get("date"):
+                    event_date = date.fromisoformat(event_start["date"])
+
+                else:
+                    continue
+
+                if event_date == today:
+                    todays_events.append(event)
+
+            if todays_events:
+                todays_events.sort(
+                    key=lambda event: event.get("start", {}).get(
+                        "dateTime",
+                        event.get("start", {}).get("date", ""),
+                    )
                 )
-            else:
-                st.success("No upcoming calendar events.")
 
-        except (httpx.HTTPError, ValueError) as error:
+                for event in todays_events:
+                    with st.container(border=True):
+                        st.write(f"**{event.get('summary', 'Untitled event')}**")
+                        st.caption(format_event_time(event))
+
+                        if event.get("description"):
+                            st.write(event["description"])
+
+                        if event.get("htmlLink"):
+                            st.link_button(
+                                "Open in Google Calendar",
+                                event["htmlLink"],
+                            )
+
+            else:
+                st.success("No calendar events scheduled for today.")
+
+            if st.button("View All Events", use_container_width=True):
+                st.switch_page("pages/calendar.py")
+
+        except (httpx.HTTPError, ValueError, KeyError) as error:
             st.error(f"Unable to load calendar events: {error}")
 
         st.subheader("⏰ Upcoming Deadlines")
@@ -126,12 +225,41 @@ def render_dashboard() -> None:
             else:
                 st.success("No upcoming task deadlines.")
 
+            if st.button("View All Tasks", use_container_width=True):
+                st.switch_page("pages/tasks.py")
+
         except (httpx.HTTPError, ValueError) as error:
             st.error(f"Unable to load upcoming deadlines: {error}")
 
     with right_column:
         st.subheader("📝 Recent Notes")
-        st.info("Your recently created notes will appear here.")
+
+        try:
+            recent_notes = get_recent_notes()
+
+            if recent_notes:
+                for note in recent_notes:
+                    with st.container(border=True):
+                        st.write(f"**{note['title']}**")
+
+                        if note.get("category"):
+                            st.caption(f"Category: {note['category']}")
+
+                        content_preview = note["content"].strip()
+
+                        if len(content_preview) > 100:
+                            content_preview = content_preview[:100] + "..."
+
+                        st.write(content_preview)
+
+                if st.button("View All Notes", use_container_width=True):
+                    st.switch_page("pages/notes.py")
+
+            else:
+                st.info("No notes created yet.")
+
+        except (httpx.HTTPError, ValueError, KeyError) as error:
+            st.error(f"Unable to load recent notes: {error}")
 
         st.subheader("⚡ Quick Actions")
 
@@ -141,8 +269,12 @@ def render_dashboard() -> None:
         if st.button("📝 Create New Note", use_container_width=True):
             st.switch_page("pages/notes.py")
 
+        if st.button("📅 Create New Event", use_container_width=True):
+            st.switch_page("pages/calendar.py")
+
         if st.button("🤖 Open AI Assistant", use_container_width=True):
             st.switch_page("pages/ai_assistant.py")
 
 
-render_dashboard()
+if __name__ == "__main__":
+    render_dashboard()

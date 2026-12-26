@@ -45,23 +45,36 @@ def main() -> None:
     )
 
     navigation = st.navigation(
-        {
-            "WORKSPACE": [
-                dashboard,
-                tasks,
-                notes,
-                calendar,
-            ],
-            "AI TOOLS": [
-                ai_assistant,
-            ],
-        }
+        [dashboard, tasks, notes, calendar, ai_assistant],
+        position="hidden",
     )
 
     with st.sidebar:
         st.title("🌿 LifeFlow")
         st.caption("Your Personal Productivity Assistant")
+
         st.divider()
+
+        st.caption("WORKSPACE")
+
+        st.page_link(dashboard, label="Dashboard", icon=":material/dashboard:")
+        st.page_link(tasks, label="Tasks", icon=":material/task_alt:")
+        st.page_link(notes, label="Notes", icon=":material/note:")
+        st.page_link(
+            calendar,
+            label="Calendar",
+            icon=":material/calendar_month:",
+        )
+
+        st.divider()
+
+        st.caption("AI TOOLS")
+
+        st.page_link(
+            ai_assistant,
+            label="AI Assistant",
+            icon=":material/smart_toy:",
+        )
 
     navigation.run()
 

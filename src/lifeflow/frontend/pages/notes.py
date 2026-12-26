@@ -275,7 +275,7 @@ def search_notes(query: str) -> list[dict]:
 def render_notes_page() -> None:
     """Render the Notes page."""
 
-    st.title("Notes")
+    st.title("📝 Notes")
     st.caption("Capture, organize, and revisit your important thoughts.")
 
     render_create_note_form()

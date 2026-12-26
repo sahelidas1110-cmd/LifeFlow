@@ -288,7 +288,7 @@ def render_task_deletion_confirmation() -> None:
 def render_tasks_page() -> None:
     """Render the Tasks page."""
 
-    st.title("Tasks")
+    st.title("☑️ Tasks")
     st.caption("Create, organize, and track your daily tasks.")
 
     render_create_task_form()

@@ -602,7 +602,7 @@ def render_calendar_events() -> None:
 def render_calendar_page() -> None:
     """Render the Calendar page."""
 
-    st.title("Calendar")
+    st.title("📅 Calendar")
     st.caption("View and manage your Google Calendar events.")
 
     render_create_event_form()

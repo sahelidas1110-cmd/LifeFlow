@@ -8,7 +8,7 @@ from lifeflow.frontend.services.api_client import api_client
 def render_ai_assistant_page() -> None:
     """Render the AI Assistant chat interface."""
 
-    st.title("AI Assistant")
+    st.title("🤖 AI Assistant")
     st.caption(
         "Your personal productivity assistant. "
         "Manage tasks, notes, and calendar using natural language."
