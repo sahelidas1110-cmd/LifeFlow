@@ -33,5 +33,5 @@ ENV PATH="/app/.venv/bin:$PATH"
 # FastAPI port
 EXPOSE 8000
 
-# Start FastAPI
-CMD ["uvicorn", "lifeflow.backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Start FastAPI using Render's PORT or default to 8000 locally
+CMD ["sh", "-c", "uvicorn lifeflow.backend.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

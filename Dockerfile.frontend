@@ -31,5 +31,5 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Streamlit port
 EXPOSE 8501
 
-# Start Streamlit
-CMD ["streamlit", "run", "src/lifeflow/frontend/app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+# Start Streamlit using Render's PORT or default to 8501 locally
+CMD ["sh", "-c", "streamlit run src/lifeflow/frontend/app.py --server.address=0.0.0.0 --server.port=${PORT:-8501}"]

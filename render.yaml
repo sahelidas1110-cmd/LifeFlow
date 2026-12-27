@@ -1,0 +1,22 @@
+
+services:
+  # LifeFlow FastAPI Backend
+  - type: web
+    name: lifeflow-backend
+    runtime: docker
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile.backend
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+
+  # LifeFlow Streamlit Frontend
+  - type: web
+    name: lifeflow-frontend
+    runtime: docker
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile.frontend
+    dockerContext: .
+    autoDeployTrigger: commit
