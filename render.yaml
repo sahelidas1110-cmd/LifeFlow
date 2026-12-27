@@ -8,7 +8,7 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile.backend
     dockerContext: .
-    healthCheckPath: /health
+    healthCheckPath: /api/v1/health
     autoDeployTrigger: commit
 
   # LifeFlow Streamlit Frontend
