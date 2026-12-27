@@ -1,0 +1,73 @@
+
+services:
+  db:
+    image: postgres:18
+    container_name: lifeflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-lifeflow_db}
+      POSTGRES_USER: ${DATABASE_USER:-postgres}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DATABASE_USER:-postgres} -d ${DATABASE_NAME:-lifeflow_db}"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: lifeflow-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_HOST: db
+      MCP_SERVER_URL: http://mcp:8001/mcp
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mcp:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: lifeflow-frontend
+    restart: unless-stopped
+    environment:
+      LIFEFLOW_API_BASE_URL: http://backend:8000/api/v1
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
+
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: lifeflow-mcp
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_HOST: db
+    command: ["python", "-m", "lifeflow.mcp_server.server"]
+    expose:
+      - "8001"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

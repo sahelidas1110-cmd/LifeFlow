@@ -599,11 +599,45 @@ def render_calendar_events() -> None:
                 render_calendar_event_deletion_confirmation()
 
 
+def render_google_calendar_connection() -> bool:
+    """Display Google Calendar connection status and authorization option."""
+
+    st.subheader("Google Calendar Connection")
+
+    try:
+        response = api_client.get("/calendar/connection")
+        connection_data = response.get("data", {})
+
+        if connection_data.get("connected"):
+            google_email = connection_data.get("google_email")
+
+            st.success(f"Google Calendar connected: {google_email}")
+            return True
+
+        st.warning("Google Calendar is not connected.")
+
+        st.link_button(
+            "Connect Google Calendar",
+            "http://localhost:8000/api/v1/calendar/authorize",
+            type="primary",
+            use_container_width=True,
+        )
+        return False
+
+    except Exception as exc:
+        st.error(f"Unable to retrieve Google Calendar connection status: {exc}")
+        return False
+    
+
 def render_calendar_page() -> None:
     """Render the Calendar page."""
 
     st.title("📅 Calendar")
     st.caption("View and manage your Google Calendar events.")
+
+    render_google_calendar_connection()
+
+    st.divider()
 
     render_create_event_form()
 

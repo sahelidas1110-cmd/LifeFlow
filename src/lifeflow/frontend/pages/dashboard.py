@@ -252,11 +252,11 @@ def render_dashboard() -> None:
 
                         st.write(content_preview)
 
-                if st.button("View All Notes", use_container_width=True):
-                    st.switch_page("pages/notes.py")
-
             else:
                 st.info("No notes created yet.")
+
+            if st.button("View All Notes", use_container_width=True):
+                st.switch_page("pages/notes.py")
 
         except (httpx.HTTPError, ValueError, KeyError) as error:
             st.error(f"Unable to load recent notes: {error}")

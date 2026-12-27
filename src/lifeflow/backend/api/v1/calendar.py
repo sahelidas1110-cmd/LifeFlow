@@ -31,6 +31,9 @@ from lifeflow.backend.services.calendar_service import (
 from lifeflow.backend.services.confirmation_service import (
     create_pending_confirmation,
 )
+from lifeflow.backend.repositories.calendar_connection_repository import (
+    get_calendar_connection,
+)
 
 calendar_router = APIRouter(
     prefix="/calendar",
@@ -49,6 +52,24 @@ def authorize_google_calendar(request: Request) -> RedirectResponse:
     )
 
     return RedirectResponse(url=authorization_url)
+
+
+@calendar_router.get("/connection")
+def get_google_calendar_connection(
+    db: Session = Depends(get_db),
+) -> dict:
+    """Retrieve Google Calendar connection status."""
+
+    connection = get_calendar_connection(db)
+
+    return {
+        "success": True,
+        "message": "Google Calendar connection status retrieved successfully.",
+        "data": {
+            "connected": connection is not None,
+            "google_email": connection.google_email if connection else None,
+        },
+    }
 
 
 @calendar_router.get("/callback")

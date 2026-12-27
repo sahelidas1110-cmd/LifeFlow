@@ -1,0 +1,35 @@
+
+FROM python:3.12-slim
+
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+# Set working directory
+WORKDIR /app
+
+# Configure Python and uv
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
+# Copy dependency files
+COPY pyproject.toml uv.lock README.md ./
+
+# Install project dependencies without installing the project itself
+RUN uv sync --frozen --no-dev --no-install-project
+
+# Copy application source
+COPY src/ ./src/
+
+# Install the LifeFlow project
+RUN uv sync --frozen --no-dev
+
+# Make the package available
+ENV PATH="/app/.venv/bin:$PATH"
+
+# Streamlit port
+EXPOSE 8501
+
+# Start Streamlit
+CMD ["streamlit", "run", "src/lifeflow/frontend/app.py", "--server.address=0.0.0.0", "--server.port=8501"]

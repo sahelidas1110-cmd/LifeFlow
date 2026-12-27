@@ -1,0 +1,18 @@
+# Environment and secrets
+.env
+.env.*
+
+# Python environment and cache
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Git
+.git/
+.gitignore
+
+# Tests and documentation
+tests/
+docs/
