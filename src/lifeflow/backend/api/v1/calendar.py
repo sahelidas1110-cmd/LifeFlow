@@ -35,6 +35,11 @@ from lifeflow.backend.repositories.calendar_connection_repository import (
     get_calendar_connection,
 )
 
+from lifeflow.backend.services.calendar_service import (
+    get_calendar_credentials,
+    save_calendar_credentials,
+)
+
 calendar_router = APIRouter(
     prefix="/calendar",
     tags=["Calendar"],
@@ -129,6 +134,14 @@ def google_calendar_callback(
         google_email=google_email,
         credentials=credentials,
     )
+
+    saved_credentials = get_calendar_credentials(db)
+
+    if saved_credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Google Calendar credentials were not persisted.",
+        )
 
     return {
         "message": "Google Calendar connected successfully.",
