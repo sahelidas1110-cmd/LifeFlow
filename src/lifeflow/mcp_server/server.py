@@ -1,5 +1,6 @@
 """LifeFlow MCP server initialization."""
 
+import os
 import asyncio
 import json
 from datetime import datetime
@@ -649,6 +650,6 @@ if __name__ == "__main__":
     asyncio.run(
         mcp_server.run_streamable_http_async(
             host="0.0.0.0",
-            port=8001,
+            port=int(os.environ.get("PORT", "8001")),
         )
     )
