@@ -36,7 +36,7 @@ def get_upcoming_deadlines() -> list[dict]:
         raise ValueError(response.get("message", "Unable to retrieve tasks."))
 
     tasks = response.get("data", [])
-    today = date.today()
+    today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
     upcoming_tasks = [
         task
@@ -155,7 +155,7 @@ def render_dashboard() -> None:
                 )
 
             events = response.get("data", [])
-            today = date.today()
+            today = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
             todays_events = []
 
