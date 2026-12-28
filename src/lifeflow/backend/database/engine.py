@@ -27,3 +27,27 @@ def create_database_engine() -> Engine:
 
 
 engine = create_database_engine()
+
+
+def get_database_identity() -> dict:
+    """Return the database identity used by this engine."""
+
+    with engine.connect() as connection:
+        result = connection.exec_driver_sql(
+            """
+            SELECT
+                current_database(),
+                current_user,
+                inet_server_addr()::text,
+                inet_server_port()
+            """
+        )
+
+        database, user, host, port = result.one()
+
+    return {
+        "database": database,
+        "user": user,
+        "host": host,
+        "port": port,
+    }

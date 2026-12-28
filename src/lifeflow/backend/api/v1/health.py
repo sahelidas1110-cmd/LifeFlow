@@ -3,6 +3,8 @@ from fastapi import APIRouter
 from lifeflow.backend.core.config import settings
 from lifeflow.backend.schemas.common import APIResponse
 
+from lifeflow.backend.database.engine import get_database_identity
+
 router = APIRouter()
 
 
@@ -21,3 +23,9 @@ def health_check() -> APIResponse[dict[str, str]]:
             "application": settings.app_name,
         },
     )
+
+@router.get("/health/database", tags=["Health"])
+def database_health_check() -> dict:
+    """Temporarily inspect the active database connection."""
+
+    return get_database_identity()
