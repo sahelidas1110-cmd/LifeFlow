@@ -48,6 +48,7 @@ def get_database_identity() -> dict:
     return {
         "database": database,
         "user": user,
+        "configured_user": settings.database_user,
         "host": host,
         "port": port,
     }
