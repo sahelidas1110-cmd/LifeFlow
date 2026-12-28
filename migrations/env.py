@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from alembic import context
 
 from lifeflow.backend.database.base import Base
+import lifeflow.backend.models  # noqa: F401
 from lifeflow.backend.database.engine import engine
 
 # this is the Alembic Config object, which provides
