@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -615,10 +616,12 @@ def render_google_calendar_connection() -> bool:
             return True
 
         st.warning("Google Calendar is not connected.")
-
         st.link_button(
             "Connect Google Calendar",
-            "http://localhost:8000/api/v1/calendar/authorize",
+            (
+                f"{os.getenv('LIFEFLOW_BACKEND_PUBLIC_URL', 'http://localhost:8000').rstrip('/')}"
+                "/api/v1/calendar/authorize"
+            ),
             type="primary",
             use_container_width=True,
         )
